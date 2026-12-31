@@ -124,5 +124,11 @@ void schedule()
  */
 void wake_sleepers(uint32_t now)
 {
-	/* TODO 3：唤醒到时的任务 */
+	for (int i = 0; i < MAX_TASKS; i++) {
+		struct task *t = &tasks[i];
+		if (t->state == SLEEPING && now >= t->wakeup_tick) {
+			t->state = READY;
+			trace_wake(t);
+		}
+	}
 }
