@@ -71,7 +71,7 @@ enum task_state { UNUSED, READY, RUNNING, SLEEPING };
 
 /* 任务控制块（PCB）：内核记录一个任务所需的全部信息 */
 struct task {
-	struct context ctx;	/* 必须是第一个成员，entry.S 依赖这一点 */
+	struct context ctx;	/* 约定放在第一个：任务地址就是 ctx 地址 */
 	int pid;
 	const char *name;
 	enum task_state state;

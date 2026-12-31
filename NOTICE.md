@@ -26,7 +26,7 @@
 | `user.c` | 修改 | 换成新的演示任务 |
 | `Makefile` `common.mk` | 修改 | 加入测试、`TRACE`、`CASE` 选项 |
 | `trace.c` | 新增 | 切换记录 |
-| `test/run_tests.py` `README.md` | 新增 | 自动测试和教程 |
+| `test/run_tests.py` `README.md` | 新增 | 自动测试和指导书 |
 
 查看全部修改（第一个提交是原样复制）：
 
@@ -36,7 +36,8 @@ git log --oneline base-rvos..lab1
 
 ## 参考资料
 
-- 教程的组织方式参考了华中科技大学 [pke-doc](https://gitee.com/hustos/pke-doc)，没有复制其文字和图片。
+- 指导书“给定应用、实验内容、实验指导、运行结果”的组织方式参考了华中科技大学 [pke-doc](https://gitee.com/hustos/pke-doc)，没有复制其文字和图片。
+- 指导书的讲解方式遵循队员编写的教学要求（`skill.md`，未放入本仓库）。
 
 ## AI 辅助说明
 

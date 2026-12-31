@@ -36,7 +36,7 @@ make debug          # 用 GDB 调试
 make clean          # 清理编译结果
 ```
 
-然后按 [Lab 1 教程](labs/lab1-task/README.md) 一步步完成。
+然后按 [Lab 1 指导书](labs/lab1-task/README.md) 一步步完成。
 
 ## 来源与许可证
 
