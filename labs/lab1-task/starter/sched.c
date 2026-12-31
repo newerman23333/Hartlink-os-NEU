@@ -85,12 +85,6 @@ void task_account(void)
 static struct task *pick_next(int last)
 {
 	/* TODO 1：选择下一个任务 */
-	for(int i = 1; i <= MAX_TASKS; i++) {
-		int idx = (last + i) % MAX_TASKS;
-		if (tasks[idx].state == READY) {
-			return &tasks[idx];
-		}
-	}
 	return NULL;
 }
 
@@ -103,9 +97,7 @@ void schedule()
 	struct task *prev = current;
 
 	/* TODO 2a：prev 如果是 RUNNING，改回 READY（第一次调度时 prev 是 NULL） */
-	if(prev != NULL && prev->state == RUNNING) {
-		prev->state = READY;
-	}
+
 	struct task *next = pick_next(last);
 	if (next == NULL) {
 		next = &idle;
@@ -114,7 +106,7 @@ void schedule()
 	}
 
 	/* TODO 2b：把 next 改为 RUNNING */
-	next->state = RUNNING;
+
 	current = next;
 	trace_schedule(prev, next);
 	switch_to(&next->ctx);
@@ -127,11 +119,4 @@ void schedule()
 void wake_sleepers(uint32_t now)
 {
 	/* TODO 3：唤醒到时的任务 */
-	for(int i = 0; i < MAX_TASKS; i++) {
-		struct task *t = &tasks[i];
-		if(t->state == SLEEPING && now >= t->wakeup_tick) {
-			t->state = READY;
-			trace_wake(t);
-		}
-	}
 }
