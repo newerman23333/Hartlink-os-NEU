@@ -1,0 +1,105 @@
+#ifndef __OS_H__
+#define __OS_H__
+
+#include "types.h"
+#include "riscv.h"
+#include "platform.h"
+
+#include <stddef.h>
+#include <stdarg.h>
+
+/* uart */
+extern int uart_putc(char ch);
+extern void uart_puts(char *s);
+extern int uart_getc(void);
+
+/* printf */
+extern int  printf(const char* s, ...);
+extern void panic(char *s);
+
+/* memory management */
+extern void *page_alloc(int npages);
+extern void page_free(void *p);
+
+/* task management */
+struct context {
+	/* ignore x0 */
+	reg_t ra;
+	reg_t sp;
+	reg_t gp;
+	reg_t tp;
+	reg_t t0;
+	reg_t t1;
+	reg_t t2;
+	reg_t s0;
+	reg_t s1;
+	reg_t a0;
+	reg_t a1;
+	reg_t a2;
+	reg_t a3;
+	reg_t a4;
+	reg_t a5;
+	reg_t a6;
+	reg_t a7;
+	reg_t s2;
+	reg_t s3;
+	reg_t s4;
+	reg_t s5;
+	reg_t s6;
+	reg_t s7;
+	reg_t s8;
+	reg_t s9;
+	reg_t s10;
+	reg_t s11;
+	reg_t t3;
+	reg_t t4;
+	reg_t t5;
+	reg_t t6;
+	// upon is trap frame
+
+	// save the pc to run in next schedule cycle
+	reg_t pc; // offset: 31 * sizeof(reg_t)
+};
+
+/*
+ * 任务状态。Lab 1 的转换关系：
+ *
+ *   创建 ---------> READY <--------> RUNNING
+ *   延迟创建 -> SLEEPING -(到时)-> READY
+ */
+enum task_state { UNUSED, READY, RUNNING, SLEEPING };
+
+/* 任务控制块（PCB）：内核记录一个任务所需的全部信息 */
+struct task {
+	struct context ctx;	/* 必须是第一个成员，entry.S 依赖这一点 */
+	int pid;
+	const char *name;
+	enum task_state state;
+	uint32_t wakeup_tick;	/* SLEEPING 时有效：到这个 tick 时唤醒 */
+	uint32_t run_ticks;	/* 累计运行的 tick 数，Lab 4 使用 */
+};
+
+extern int  task_create(const char *name, void (*entry)(void), uint32_t delay);
+extern void schedule(void);
+extern void wake_sleepers(uint32_t now);
+extern void task_account(void);
+
+/* timer */
+extern uint32_t timer_now(void);
+
+/* trace：用 make TRACE=n 关闭 */
+#ifdef CONFIG_TRACE
+extern void trace_create(struct task *t);
+extern void trace_wake(struct task *t);
+extern void trace_schedule(struct task *prev, struct task *next);
+#else
+#define trace_create(t)			((void)(t))
+#define trace_wake(t)			((void)(t))
+#define trace_schedule(prev, next)	((void)(prev), (void)(next))
+#endif
+
+/* plic */
+extern int plic_claim(void);
+extern void plic_complete(int irq);
+
+#endif /* __OS_H__ */

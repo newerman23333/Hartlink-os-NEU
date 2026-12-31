@@ -61,25 +61,45 @@ struct context {
 	reg_t pc; // offset: 31 * sizeof(reg_t)
 };
 
-extern int  task_create(void (*task)(void));
-extern void task_delay(volatile int count);
-extern void task_yield();
+/*
+ * 任务状态。Lab 1 的转换关系：
+ *
+ *   创建 ---------> READY <--------> RUNNING
+ *   延迟创建 -> SLEEPING -(到时)-> READY
+ */
+enum task_state { UNUSED, READY, RUNNING, SLEEPING };
+
+/* 任务控制块（PCB）：内核记录一个任务所需的全部信息 */
+struct task {
+	struct context ctx;	/* 必须是第一个成员，entry.S 依赖这一点 */
+	int pid;
+	const char *name;
+	enum task_state state;
+	uint32_t wakeup_tick;	/* SLEEPING 时有效：到这个 tick 时唤醒 */
+	uint32_t run_ticks;	/* 累计运行的 tick 数，Lab 4 使用 */
+};
+
+extern int  task_create(const char *name, void (*entry)(void), uint32_t delay);
+extern void schedule(void);
+extern void wake_sleepers(uint32_t now);
+extern void task_account(void);
+
+/* timer */
+extern uint32_t timer_now(void);
+
+/* trace：用 make TRACE=n 关闭 */
+#ifdef CONFIG_TRACE
+extern void trace_create(struct task *t);
+extern void trace_wake(struct task *t);
+extern void trace_schedule(struct task *prev, struct task *next);
+#else
+#define trace_create(t)			((void)(t))
+#define trace_wake(t)			((void)(t))
+#define trace_schedule(prev, next)	((void)(prev), (void)(next))
+#endif
 
 /* plic */
 extern int plic_claim(void);
 extern void plic_complete(int irq);
-
-/* lock */
-extern int spin_lock(void);
-extern int spin_unlock(void);
-
-/* software timer */
-struct timer {
-	void (*func)(void *arg);
-	void *arg;
-	uint32_t timeout_tick;
-};
-extern struct timer *timer_create(void (*handler)(void *arg), void *arg, uint32_t timeout);
-extern void timer_delete(struct timer *timer);
 
 #endif /* __OS_H__ */

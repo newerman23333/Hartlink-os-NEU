@@ -3,8 +3,21 @@
 
 # Custom Macro Definition (Common part)
 
-include ../defines.mk
-DEFS +=
+# CONFIG_SYSCALL 是 RVOS 原有的开关，在 start.S 中让任务运行在 U 态
+DEFS += -DCONFIG_SYSCALL
+
+# TRACE=n 关闭切换记录，此时 trace.c 完全不参与编译
+TRACE ?= y
+ifeq (${TRACE}, y)
+DEFS += -DCONFIG_TRACE
+SRCS_C += trace.c
+endif
+
+# CASE 选择 user.c 中的任务组合：demo 或 idle
+CASE ?= demo
+ifeq (${CASE}, idle)
+DEFS += -DCASE_IDLE
+endif
 
 CROSS_COMPILE = riscv64-unknown-elf-
 CFLAGS += -nostdlib -fno-builtin -g -Wall
@@ -20,7 +33,8 @@ OBJDUMP = ${CROSS_COMPILE}objdump
 MKDIR = mkdir -p
 RM = rm -rf
 
-OUTPUT_PATH = out
+# 不同选项分开存放，切换选项时不会混用旧的 .o 文件
+OUTPUT_PATH = out/${CASE}-trace-${TRACE}
 
 # SRCS_ASM & SRCS_C are defined in the Makefile of each project.
 OBJS_ASM := $(addprefix ${OUTPUT_PATH}/, $(patsubst %.S, %.o, ${SRCS_ASM}))
@@ -58,11 +72,15 @@ endif
 	${OBJCOPY} -O binary ${ELF} ${BIN}
 
 ${OUTPUT_PATH}/%.o : %.c
-	${CC} ${DEFS} ${CFLAGS} -c -o $@ $<
+	${CC} ${DEFS} ${CFLAGS} -MMD -c -o $@ $<
 
 ${OUTPUT_PATH}/%.o : %.S
-	${CC} ${DEFS} ${CFLAGS} -c -o $@ $<
+	${CC} ${DEFS} ${CFLAGS} -MMD -c -o $@ $<
 
+# 修改头文件后自动重新编译相关文件
+-include ${OBJS:.o=.d}
+
+.PHONY : run
 run: all
 	@${QEMU} -M ? | grep virt >/dev/null || exit
 	@echo "Press Ctrl-A and then X to exit QEMU"
@@ -76,10 +94,15 @@ debug: all
 	@${QEMU} ${QFLAGS} -kernel ${ELF} -s -S &
 	@${GDB} ${ELF} -q -x ../gdbinit
 
+# STEP=1/2/3 只测试某一步，不写则全部测试
+.PHONY : test
+test:
+	@python3 ../test/run_tests.py . ${STEP}
+
 .PHONY : code
 code: all
 	@${OBJDUMP} -S ${ELF} | less
 
 .PHONY : clean
 clean:
-	@${RM} ${OUTPUT_PATH}
+	@${RM} out

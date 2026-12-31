@@ -1,10 +1,7 @@
-SYSCALL = y
-
 SRCS_ASM = \
 	start.S \
 	mem.S \
-	entry.S \
-	usys.S
+	entry.S
 
 SRCS_C = \
 	kernel.c \
@@ -15,8 +12,6 @@ SRCS_C = \
 	user.c \
 	trap.c \
 	plic.c \
-	timer.c \
-	lock.c \
-	syscall.c
+	timer.c
 
 include ../common.mk

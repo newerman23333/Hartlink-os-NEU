@@ -1,52 +1,44 @@
 #include "os.h"
 
-#include "user_api.h"
+/*
+ * 任务只做计算，不打印：打印到一半可能被时钟中断打断，
+ * 与内核的切换记录混在一起。运行情况请看切换记录。
+ */
+volatile uint32_t count_a, count_b, count_c;
 
-#define DELAY 4000
-
-void user_task0(void)
+static void task_a(void)
 {
-	uart_puts("Task 0: Created!\n");
-
-	unsigned int hid = -1;
-
-	/*
-	 * if syscall is supported, this will trigger exception, 
-	 * code = 2 (Illegal instruction)
-	 */
-	//hid = r_mhartid();
-	//printf("hart id is %d\n", hid);
-
-#ifdef CONFIG_SYSCALL
-	int ret = -1;
-	ret = gethid(&hid);
-	//ret = gethid(NULL);
-	if (!ret) {
-		printf("system call returned!, hart id is %d\n", hid);
-	} else {
-		printf("gethid() failed, return: %d\n", ret);
-	}
-#endif
-
-	while (1){
-		uart_puts("Task 0: Running... \n");
-		task_delay(DELAY);
-	}
-}
-
-void user_task1(void)
-{
-	uart_puts("Task 1: Created!\n");
 	while (1) {
-		uart_puts("Task 1: Running... \n");
-		task_delay(DELAY);
+		count_a++;
 	}
 }
 
-/* NOTICE: DON'T LOOP INFINITELY IN main() */
+static void task_b(void)
+{
+	while (1) {
+		count_b++;
+	}
+}
+
+static void task_c(void)
+{
+	while (1) {
+		count_c++;
+	}
+}
+
+/* NOTICE: DON'T LOOP INFINITELY IN os_main() */
 void os_main(void)
 {
-	task_create(user_task0);
-	task_create(user_task1);
+#ifdef CASE_IDLE
+	/* make run CASE=idle：开始时所有任务都在睡眠 */
+	task_create("A", task_a, 5);
+	task_create("B", task_b, 10);
+	task_create("C", task_c, 15);
+#else
+	/* make run：A、B 立即就绪，C 延迟启动 */
+	task_create("A", task_a, 0);
+	task_create("B", task_b, 0);
+	task_create("C", task_c, 10);
+#endif
 }
-
