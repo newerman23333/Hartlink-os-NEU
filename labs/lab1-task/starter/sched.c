@@ -85,6 +85,12 @@ void task_account(void)
 static struct task *pick_next(int last)
 {
 	/* TODO 1：选择下一个任务 */
+	for(int i = 1; i <= MAX_TASKS; i++) {
+		int idx = (last + i) % MAX_TASKS;
+		if (tasks[idx].state == READY) {
+			return &tasks[idx];
+		}
+	}
 	return NULL;
 }
 
