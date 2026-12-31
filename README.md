@@ -19,7 +19,7 @@
 
 ## 环境
 
-在 Ubuntu 24.04 上验证过：
+在 Ubuntu 24.04 上验证：
 
 ```bash
 sudo apt update
