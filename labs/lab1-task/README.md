@@ -113,9 +113,20 @@ cd labs/lab1-task/starter
 make run
 ```
 
-退出 QEMU：先按 `Ctrl-A`，松开后再按 `X`。
+> **怎样退出？** 内核会一直运行，不会自己结束。
+>
+> 1. 按住 `Ctrl` 再按 `A`，然后**两个键都松开**。
+> 2. 再单独按一下 `X`。
+>
+> 看到 `QEMU: Terminated` 就退出了。按 `Ctrl-C` 没有用，它会被传给内核。
 
-现在只能看到 `idle` 在运行，因为 `pick_next()` 还没有写，总是返回 `NULL`。
+现在输出停在这一行，**这不是卡死**：
+
+```
+[tick 0] start  idle(READY)
+```
+
+因为 `pick_next()` 还没有写，总是返回 `NULL`，内核只好一直运行 `idle`。只有换了任务才会输出新的一行，所以后面没有内容。
 
 编译时的这两条警告可以忽略：
 
@@ -235,13 +246,14 @@ make run CASE=idle
 这次三个任务都延迟启动，所以开始时只有 `idle` 在运行：
 
 ```
-[tick 4] keep   idle(RUNNING)
+[tick 0] start  idle(RUNNING)
 [tick 5] wake   A(READY)
 [tick 5] switch idle(READY) -> A(RUNNING)
-[tick 6] keep   A(RUNNING)
+[tick 10] wake   B(READY)
+[tick 10] switch A(READY) -> B(RUNNING)
 ```
 
-`keep` 表示这次没有别的任务可换，继续运行原来的任务。
+tick 1～4 和 6～9 没有输出，因为没有别的任务可换，继续运行原来的任务。
 
 ### 6.3 与参考实现对照
 
@@ -260,26 +272,32 @@ git diff lab1-step1 lab1-step2 -- ../solution
 
 ## 7. 常见错误
 
-下面的现象都是在参考实现上故意改错后实际运行得到的。
+第一条是试做时真实遇到的，其余现象是在参考实现上故意改错后实际运行得到的。
+
+**终端里打不了字**
+
+`make run` 还在运行，键盘输入都交给了 QEMU。按 4.2 节的方法退出。还是不行，就另开一个终端执行：
+
+```bash
+pkill -f qemu-system-riscv32
+```
 
 **A、B 各运行一次后，就只剩 idle**
 
 ```
 [tick 1] switch A(RUNNING) -> B(RUNNING)
 [tick 2] switch B(RUNNING) -> idle(RUNNING)
-[tick 3] keep   idle(RUNNING)
 ```
 
-漏了 2a。旧任务一直是 `RUNNING`，`pick_next()` 只找 `READY`，就再也选不到它们。
+之后 A、B 再也不会运行。漏了 2a。旧任务一直是 `RUNNING`，`pick_next()` 只找 `READY`，就再也选不到它们。
 
 **一直运行 A，从不切换**
 
 ```
-[tick 1] keep   A(RUNNING)
-[tick 2] keep   A(RUNNING)
+[tick 0] start  A(RUNNING)
 ```
 
-查找从 `last` 自己开始了，每次最先找到的都是它。应从 `last` 的下一个开始。
+之后一直没有切换。查找从 `last` 自己开始了，每次最先找到的都是它。应从 `last` 的下一个开始。
 
 **只有一个任务时，运行一次就变成 idle**（`CASE=idle` 时出现）
 
@@ -290,7 +308,7 @@ git diff lab1-step1 lab1-step2 -- ../solution
 
 循环写成了 `i < MAX_TASKS`，少检查了 `last` 自己。
 
-**创建任务后没有任何输出**
+**创建任务后没有任何输出，连 `start` 都没有**
 
 没有判断 `prev != NULL`。第一次调度时访问了空指针，而此时还没有任务可以保存现场，内核无法正常报错，看起来就像卡住了。
 

@@ -28,16 +28,13 @@ void trace_wake(struct task *t)
 	       t->name, state_name(t->state));
 }
 
-/* 每次调度输出一行：换了任务是 switch，继续运行原任务是 keep */
+/* 只在换了任务时输出；继续运行原任务时没有新信息，不输出 */
 void trace_schedule(struct task *prev, struct task *next)
 {
 	if (prev == NULL) {
 		printf("[tick %d] start  %s(%s)\n", timer_now(),
 		       next->name, state_name(next->state));
-	} else if (prev == next) {
-		printf("[tick %d] keep   %s(%s)\n", timer_now(),
-		       next->name, state_name(next->state));
-	} else {
+	} else if (prev != next) {
 		printf("[tick %d] switch %s(%s) -> %s(%s)\n", timer_now(),
 		       prev->name, state_name(prev->state),
 		       next->name, state_name(next->state));

@@ -11,7 +11,7 @@ RUN_SECONDS = 4
 QEMU = ["qemu-system-riscv32", "-nographic", "-smp", "1",
         "-machine", "virt", "-bios", "none", "-kernel"]
 
-RUN_LINE = re.compile(r"\[tick (\d+)\] (?:start|keep) +(\w+)\((\S+)\)$")
+RUN_LINE = re.compile(r"\[tick (\d+)\] start +(\w+)\((\S+)\)$")
 SWITCH_LINE = re.compile(r"\[tick (\d+)\] switch (\w+)\((\S+)\) -> (\w+)\((\S+)\)$")
 WAKE_LINE = re.compile(r"\[tick (\d+)\] wake +(\w+)\((\S+)\)$")
 
@@ -34,7 +34,14 @@ class Log:
                 self.wakes.append((int(m[1]), m[2], m[3]))
 
     def names(self, first, last):
-        return [n for t, n, _ in self.runs if first <= t <= last]
+        """每个 tick 运行的任务。没有切换记录的 tick 沿用上一个任务，到最后一次切换为止。"""
+        at = {t: n for t, n, _ in self.runs}
+        result, name = [], None
+        for tick in range(max(at, default=-1) + 1):
+            name = at.get(tick, name)
+            if first <= tick <= last:
+                result.append(name)
+        return result
 
 
 def check(condition, message):
@@ -62,7 +69,7 @@ def boot(directory, case="demo", trace="y"):
 
 def test_rotate(d):
     names = boot(d).names(0, 9)
-    check(names == ["A", "B"] * 5, f"tick 0~9 应为 A、B 交替，实际为 {names}")
+    check(names == ["A", "B"] * 5, f"tick 0~9 应为 A、B 交替，到最后一次切换为止实际为 {names}")
 
 
 def test_states(d):
@@ -87,6 +94,8 @@ def test_delayed(d):
 
 def test_idle(d):
     log = boot(d, case="idle")
+    wakes = [(5, "A", "READY"), (10, "B", "READY"), (15, "C", "READY")]
+    check(log.wakes == wakes, f"唤醒记录应为 {wakes}，实际为 {log.wakes}")
     check(log.names(0, 4) == ["idle"] * 5,
           f"tick 0~4 没有就绪任务，应运行 idle，实际为 {log.names(0, 4)}")
     check(log.names(5, 9) == ["A"] * 5,
