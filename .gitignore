@@ -2,3 +2,5 @@
 *.bin
 *.elf
 code/os/*/out/
+labs/*/*/out/
+__pycache__/
