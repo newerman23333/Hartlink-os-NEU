@@ -103,7 +103,9 @@ void schedule()
 	struct task *prev = current;
 
 	/* TODO 2a：prev 如果是 RUNNING，改回 READY（第一次调度时 prev 是 NULL） */
-
+	if(prev != NULL && prev->state == RUNNING) {
+		prev->state = READY;
+	}
 	struct task *next = pick_next(last);
 	if (next == NULL) {
 		next = &idle;
@@ -112,7 +114,7 @@ void schedule()
 	}
 
 	/* TODO 2b：把 next 改为 RUNNING */
-
+	next->state = RUNNING;
 	current = next;
 	trace_schedule(prev, next);
 	switch_to(&next->ctx);
