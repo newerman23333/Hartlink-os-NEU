@@ -75,7 +75,9 @@ typedef int (*syscall_fn)(struct context *ctx);
 /* 函数表：下标是系统调用编号，内容是处理函数的地址。没写到的格子是 NULL */
 
 const syscall_fn syscall_table[] = {
-	/* TODO 1a：把三个处理函数登记到各自编号的格子里 */
+	[SYS_gethid] = sys_gethid,
+	[SYS_getpid] = sys_getpid,
+	[SYS_write]  = sys_write,
 };
 
 #define SYSCALL_TABLE_SIZE (sizeof(syscall_table) / sizeof(syscall_table[0]))
@@ -99,8 +101,8 @@ void do_syscall(struct context *ctx)
 	if (!syscall_exists(num)) {
 		ctx->a0 = ERR_NOSYS;
 	} else {
-		/* TODO 1b：查函数表，调用处理函数，把返回值写回 ctx->a0 */
-		ctx->a0 = ERR_NOSYS;
+		syscall_fn handler = syscall_table[num];
+		ctx->a0 = handler(ctx);
 	}
 
 	trace_syscall(num, arg0, ctx->a1, ctx->a0);
