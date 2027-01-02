@@ -85,8 +85,7 @@ const syscall_fn syscall_table[] = {
 /* 编号 num 是否有对应的处理函数，有则返回 1，否则返回 0 */
 static int syscall_exists(uint32_t num)
 {
-	/* TODO 2：检查编号。完成之前一律放行 */
-	return 1;
+	return num < SYSCALL_TABLE_SIZE && syscall_table[num] != NULL;
 }
 
 /*
