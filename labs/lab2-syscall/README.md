@@ -2,7 +2,7 @@
 
 欢迎来到第二个实验！
 
-这次要写的代码比 Lab 1 还少，一共大约 10 行，都在 `syscall.c` 里。和上次一样，重点是弄懂**为什么要这样写**。
+这次要写的代码比 Lab 1 还少，一共不到 10 行，都在 `syscall.c` 里。和上次一样，重点是弄懂**为什么要这样写**。
 
 先看一个现象。任务 A 动了坏心思，想把任务 B 弄死：
 
@@ -31,7 +31,7 @@ B: I am still alive
 
 > **文中的「AI提问点」**用法和 [Lab 1](../lab1-task/README.md) 相同：把引号里的问题复制给 AI。每个提问点只问一两件事，不需要每条都问。
 >
-> 使用 Claude Code 时，请在 `labs/lab2-syscall` 这一层启动（不是 `starter`），限制才会生效：
+> 使用 Claude Code 时，请在 `labs/lab2-syscall` 这一层启动（不是 `starter`）：
 >
 > ```bash
 > cd labs/lab2-syscall
