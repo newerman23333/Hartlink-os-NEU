@@ -1,0 +1,27 @@
+{
+  "permissions": {
+    "deny": [
+      "Edit(starter/syscall.c)",
+      "Edit(**/syscall.c)",
+      "Read(solution/**)",
+      "Read(**/solution/**)",
+      "Bash(git show:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git cat-file:*)",
+      "Bash(git grep:*)",
+      "Bash(git blame:*)",
+      "Bash(git archive:*)",
+      "Bash(git worktree:*)",
+      "Bash(git -C:*)",
+      "Bash(git -c:*)",
+      "Bash(git --no-pager:*)",
+      "Bash(git checkout:*)",
+      "Bash(git switch:*)",
+      "Bash(git restore:*)",
+      "Bash(git reset:*)",
+      "Bash(git clean:*)",
+      "Bash(git stash:*)"
+    ]
+  }
+}

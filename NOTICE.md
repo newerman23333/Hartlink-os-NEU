@@ -30,6 +30,25 @@
 | `CLAUDE.md` | 新增 | AI 答疑助教的规则和本实验的环境事实，只答疑、不评价 |
 | `.claude/settings.json` | 新增 | 限制 AI 助教修改 `sched.c`、读取 `solution/` 和丢弃学生的修改 |
 
+## Lab 2
+
+以本仓库的 `labs/lab1-task/solution` 为起点。`starter/` 与 `solution/` 只有 `syscall.c` 不同。下表只列出与 Lab 1 不同的文件，其余原样复制。
+
+| 文件 | 情况 | 说明 |
+|---|---|---|
+| `syscall.c` `syscall.h` | 重写 | 源自 RVOS `code/os/11-syscall`，沿用 `gethid` 和它的编号；改为函数表，增加 `getpid`、`write` 和参数检查 |
+| `usys.S` `user_api.h` | 修改 | 源自 RVOS `code/os/11-syscall`，增加 `getpid`、`write`、`syscall` |
+| `trap.c` | 修改 | 恢复 RVOS 对 U 态 `ecall` 的处理，去掉其中的打印 |
+| `os.h` `sched.c` | 修改 | 增加 `stack_top`、`task_current()`、`task_by_pid()` |
+| `trace.c` | 修改 | 增加系统调用记录 |
+| `user.c` | 修改 | 换成四组演示任务 |
+| `Makefile` `common.mk` | 修改 | 加入新文件，`TRACE`、`CASE` 换成本实验的选项 |
+| `test/run_tests.py` | 修改 | 换成本实验的 6 项测试 |
+| `README.md` | 新增 | 指导书，含“AI提问点” |
+| `CLAUDE.md` `.claude/settings.json` | 新增 | AI 答疑助教的规则、环境事实和限制 |
+
+## 查看修改
+
 查看全部修改（第一个提交是原样复制）：
 
 ```bash
@@ -44,3 +63,5 @@ git log --oneline base-rvos..main
 ## AI 辅助说明
 
 Lab 1 的代码、测试和文档初稿由 AI 辅助编写，设计由队员确认。队员的审查、修改和试做情况：**待补充**。
+
+Lab 2 的代码、测试和文档初稿由 AI 辅助编写，设计由队员确认。队员的审查、修改和试做情况：**待补充**。

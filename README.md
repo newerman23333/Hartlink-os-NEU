@@ -11,7 +11,7 @@
 | 实验 | 核心问题 | 状态 |
 |---|---|---|
 | [Lab 1 任务管理](labs/lab1-task/README.md) | 内核怎么知道谁能运行？ | 已完成 |
-| Lab 2 系统调用框架 | 用户怎样安全地请求内核？ | 计划中 |
+| [Lab 2 系统调用](labs/lab2-syscall/README.md) | 用户怎样安全地请求内核？ | 已完成 |
 | Lab 3 阻塞与唤醒 | 系统调用怎样引起调度？ | 计划中 |
 | Lab 4 调度算法 | 先运行谁才合理？ | 计划中 |
 
@@ -36,7 +36,7 @@ make debug          # 用 GDB 调试
 make clean          # 清理编译结果
 ```
 
-然后按 [Lab 1 指导书](labs/lab1-task/README.md) 一步步完成。
+然后按 [Lab 1 指导书](labs/lab1-task/README.md) 一步步完成。Lab 2 的命令相同，目录换成 `labs/lab2-syscall/starter`。
 
 ## 来源与许可证
 
