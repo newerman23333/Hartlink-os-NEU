@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "deny": [
+      "Edit(starter/sched.c)",
+      "Edit(**/sched.c)",
+      "Read(solution/**)",
+      "Read(**/solution/**)",
+      "Bash(git checkout:*)",
+      "Bash(git restore:*)",
+      "Bash(git reset:*)",
+      "Bash(git clean:*)"
+    ]
+  }
+}

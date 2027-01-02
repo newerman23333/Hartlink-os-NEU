@@ -23,6 +23,23 @@
 
 **内核怎么知道 C 现在还不能运行？又怎么知道到时候了？** 整个实验只回答这一个问题。
 
+> **文中的「AI提问点」是什么？**
+>
+> 实验的核心是**调度**（选谁运行、状态怎么改、什么时候叫醒）。但要让代码跑起来，还离不开一些**与调度核心无关、工程实现却绕不开**的知识：内核启动汇编、RISC-V 寄存器与指令、链接脚本、内存段与地址、中断控制器、交叉编译、GDB 调试等。
+>
+> 这些知识不用都塞进脑子，也不用我们在这里全部铺开。文中在对应位置放了 **AI提问点**——引号里就是写好的问题，**卡住或好奇时，把引号里的内容原样复制给 AI 就行**，不用自己组织语言。不需要每条都问，先把主线做通最重要。
+>
+> **推荐用法（Claude Code）**：在终端进入本实验目录 `labs/lab1-task`（注意是这一层，不是 `starter`），运行 `claude`，然后粘贴问题：
+>
+> ```bash
+> cd labs/lab1-task
+> claude
+> ```
+>
+> 它会自动加载本目录的 `CLAUDE.md`（设定 AI 只做答疑、耐心拆解概念、不给你打分评价），同时通过 `.claude/settings.json` **锁住 `starter/sched.c`**（AI 改不了它，也不会直接替你写出 TODO 的完整代码），并禁止 AI 偷看 `solution/` 参考答案或执行丢弃你修改的 git 命令。
+>
+> 不用 Claude Code 的同学，把引号里的问题连同它提到的源码文件一起发给其他 AI 也可以，记得补一句：“请以这些源码为准（本实验是 RV32、无 OpenSBI、M 态处理 trap、未开分页），不要套用 xv6/rCore 的 S 态实现。”
+
 ---
 
 ## 1.1 先让它跑起来
@@ -39,6 +56,8 @@ git status
 ```
 
 第一行显示“位于分支 my-lab1”（或 `On branch my-lab1`），就成功了。
+
+> **AI提问点：**“`git switch -c my-lab1` 做了什么？后面的 `git status`、`git diff`、`git add`、`git commit` 和 `git restore sched.c` 分别操作了哪里（工作区、暂存区还是提交历史）？为什么 `git restore sched.c` 会丢掉还没提交的修改，而已经 `git commit` 的内容不会丢？我在 `starter` 子目录里执行 `git add sched.c`，git 是怎么找到仓库根目录的？”
 
 ### 运行
 
@@ -79,6 +98,14 @@ make run
 教会它挑选任务，就是你接下来要做的事。
 
 > 编译时如果看到 `LOAD segment with RWX permissions` 警告，可以忽略，它来自 RVOS 原有的链接方式，不影响运行。
+
+刚才的 `make run` 和屏幕上的几行字，背后有一条完整的编译工具链和启动链。它们属于工程底座，不是调度本身，想弄明白就让 AI 带你拆：
+
+> **AI提问点：**“请结合 `common.mk` 和 `starter/Makefile` 讲讲：`make` 是怎么把 `.c` 和 `.S` 文件编译链接成 `os.elf` 的？为什么编译器前缀是 `riscv64-unknown-elf-`（带 64），编译选项却是 `-march=rv32g -mabi=ilp32`（32 位），运行的模拟器又是 `qemu-system-riscv32`？`-nostdlib`、`-fno-builtin` 是干什么的？QEMU 参数 `-bios none`、`-nographic`、`-smp 1` 各是什么意思？为什么按 `Ctrl-C` 退不出 QEMU，而 `Ctrl-A` 再按 `X` 可以？”
+
+> **AI提问点：**“我想知道整个内核是怎么启动的。请结合 `starter/os.ld`、`starter/start.S` 和 `starter/kernel.c`，按时间顺序给我讲清楚：QEMU 带着 `-bios none` 启动后，第一条指令在哪里执行，怎么跳到 `0x80000000` 的？`ENTRY(_start)` 和链接顺序是怎么保证 `start.S` 的 `_start` 放在最开头的？从 `_start` 跳到 `start_kernel()` 之后，`kernel.c` 里那一串 `uart_init`、`page_init`、`trap_init`、`plic_init`、`timer_init`、`sched_init`、`os_main` 分别做了什么？为什么走到最后的 `schedule()` 就不会再往下执行到 `Would not go here!` 了？”
+
+> **AI提问点：**“`starter/start.S` 里 `_start` 前几段汇编我有点看不懂，请对照代码逐段讲：读 `mhartid` 然后 `bnez t0, park` 是在干什么，`park` 里的 `wfi` 是什么意思？为什么要把 `_bss_start` 到 `_bss_end` 清零，循环里 `1:`、`1b`、`2:`、`2f` 这种数字标签是什么语法？设置 `sp` 栈指针时 `slli t0, t0, 10` 和 `.balign 16` 是在保证什么？那段配置 `pmpaddr0` 和 `pmpcfg0` 的代码（注释里说的 QEMU 6.0 workaround）到底是为什么必须的？”
 
 ---
 
@@ -131,6 +158,10 @@ static void task_a(void)
 - `mepc`、`mcause`、`mtvec`：三个有专门用途的寄存器，分别放“回到哪里”“什么原因”“出事了去哪里”。
 - **U 态和 M 态**：CPU 的两种权限。U 态像普通客人，有些指令不能用；M 态像银行经理，什么都能做。任务运行在 U 态，我们的内核运行在 M 态。
 
+> **AI提问点：**“请结合 `starter/timer.c`、`starter/trap.c` 和 `starter/riscv.h`，把时钟中断那一刻 `mepc`、`mcause`、`mtvec`、`mie`、`mstatus` 这几个寄存器各自装什么、是硬件改的还是软件改的讲清楚。`mcause` 最高位 `0x80000000` 起什么作用，代码 7 和代码 11 分别是什么中断？另外我注意到一个矛盾：任务跑在 U 态时，`mstatus.MIE` 好像没有被显式设成 1，`start.S` 注释还说不用设 `MPIE`，那 M 态的定时器中断为什么照样能打断 U 态的任务？”
+
+> **AI提问点：**“任务本来要在 M 态启动，后来是怎么跑到 U 态去的？请看 `starter/start.S` 里 `li t0, 3 << 11` 加 `csrc mstatus, t0` 这两句，给我讲讲 `csrc` 这条 CSR 指令是怎么按位清零的，`MPP` 是哪两位、清成 0 代表什么，`mret` 执行时硬件根据 `mstatus` 做了什么？再对比一下：`start.S` 的 `park` 循环里用了 `wfi`，为什么 `starter/sched.c` 里 `idle_entry` 的注释却写‘任务运行在 U 态，不能依赖 wfi，所以用空循环’？U 态到底哪些指令不能用？”
+
 ### 第三件：换走以后，怎么接着做？
 
 你写作业写到一半去吃饭，回来想接着写，得记住两件事：写到第几行了，草稿纸上算到哪了。
@@ -158,6 +189,10 @@ trap_vector:
 
 > **一个反直觉的地方：`switch_to()` 不会返回。**
 > 普通函数执行完会回到调用它的地方。但 `switch_to()` 一执行，CPU 就去运行下一个任务了，写在它后面的代码不会执行。所以 `schedule()` 把它放在最后一行。
+
+> **AI提问点：**“请打开 `starter/entry.S`，把 `trap_vector` 和 `switch_to` 里的汇编给我完整翻译成人话：RISC-V 里 `csrr`、`csrw`、`csrrw` 三个有什么区别？`csrrw t6, mscratch, t6` 为什么要交换而不是普通赋值，交换之后原来的 `t6` 是怎么通过 `t5` 和 `mscratch` 倒一手存进 `30*SIZE_REG` 的？`.macro reg_save` 里面的 `STORE ra, 0*SIZE_REG(\base)` 这种写法是什么意思，为什么跳过 `gp` 和 `tp`（对应偏移 8 和 12 的槽位怎么办）？`31*SIZE_REG(t5)` 存的是哪个寄存器的值？`call trap_handler` 之前参数放在 `a0`、`a1`、`a2` 是什么约定，`trap_handler` 返回后为什么要 `csrw mepc, a0`？还有 `timer_handler` 调 `schedule` 再调 `switch_to` 最后直接 `mret` 切走，那 `trap_handler` 后面的代码和 `trap_vector` 末尾那段恢复代码还会执行吗？”
+
+> **AI提问点：**“我汇编基础比较弱，请给我系统补一下看懂这个内核够用的 RISC-V 寄存器和汇编指令：32 个通用寄存器（`x0`~`x31`，以及 `zero`、`ra`、`sp`、`gp`、`tp`、`t0`~`t6`、`s0`~`s11`、`a0`~`a7` 这些别名）分别一般干什么用，`x0`/`zero` 为什么是特殊寄存器？`la`、`li`、`mv` 为什么叫‘伪指令’，它们背后实际会变成什么指令（比如 `auipc` 加 `addi` 是什么）？`lw`/`sw`、`add`/`addi`/`slli`/`srai`、`beq`/`bnez`/`bltu`/`bgeu`、`j`/`call`/`jalr`/`ret` 各做什么，带 `u` 的跳转（`bltu`/`bgeu`）和普通跳转有什么区别？函数调用时返回地址为什么放在 `ra`、参数放哪、为什么栈要保持 16 字节对齐？”
 
 ### 第四件：光记住“做到哪”还不够
 
@@ -265,6 +300,10 @@ struct task {
 ```
 
 > 这些地址是用本仓库的代码实际编译、运行得到的。你增加变量、大量修改代码或换了编译器后，地址可能不同，但查看的方法一样，见 1.5 节的“亲眼看一看”。
+
+> **AI提问点：**“请结合 `starter/os.ld` 和 `starter/mem.S` 讲讲：`.text`、`.rodata`、`.data`、`.bss` 这几段分别放什么东西，`.data` 前面的 `. = ALIGN(4096)` 是在干什么？`os.ld` 里 `PROVIDE(_bss_start = .)` 这种 `_bss_start` 是 C 变量吗，它的‘值’存在内存里吗？既然这样，`page.c` 里为什么写的是 `extern ptr_t TEXT_START`（大写）而不是直接用 `_text_start`，`mem.S` 里 `TEXT_START: SIZE_PTR _text_start` 在中间起什么作用？还有 `common.mk` 里为什么要先用 `gcc -E -P -x c os.ld` 处理一遍链接脚本，编译时那个 `LOAD segment with RWX permissions` 警告又是链接器在提醒什么？”
+
+> **AI提问点：**“上面写的 `tasks[0]` 在 `0x8000f410`、`last` 在 `0x80004000` 这些地址，我想知道怎么自己在我的电脑上查出来，而不是背下来。请教我：怎么用 `riscv64-unknown-elf-nm` 或 `objdump` 在 `os.elf` 里查 `tasks`、`idle`、`_tick`、`last` 的地址和它们所在的段？用 GDB 怎么打印这些变量的地址（`p &tasks[0]`），怎么用 `ptype /o struct task` 直接看到 `ctx`、`pid`、`name`、`state` 每个字段的字节偏移、验证 `struct task` 是不是 148 字节？再解释一下：栈为什么‘从大地址往小地址用’，`task_setup` 里 `ctx.sp = stack + STACK_SIZE` 指向的是栈的最上端，那调用函数压栈时 `sp` 是怎么变的？”
 
 ---
 
@@ -386,6 +425,8 @@ A 的上下文也变了，因为它真的运行过，又被换下来：
 | `tasks[0].ctx.pc` | `task_a()` 的开头 | `task_a()` 循环里的某一条指令 |
 
 这就是“书签”：下次轮到 A，就从循环里接着执行，不会从头开始。
+
+> **AI提问点：**“A 运行过再被换下，所以 `ctx` 里存的是真实的现场。可 `B` 和 `C` 在刚创建时一次都还没运行过！请看 `starter/sched.c` 的 `task_setup()`：它只填了 `ctx.sp` 和 `ctx.pc`，`ctx` 里其他字段（比如 `ra`、`s0`、`a0`）全是 0（因为 BSS 清零）。第一次 `switch_to(&next->ctx)` 把这一堆 0 恢复进通用寄存器时，CPU 为什么不会出错，反而能正好从 `task_a()` 的第一条指令开始执行？`ra` 也是 0，万一以后 `task_a` 返回了会发生什么？”
 
 ### 保存你的成果
 
@@ -537,6 +578,8 @@ void timer_handler()
 
 **叫醒不等于马上运行。** 叫醒只是从 `SLEEPING` 变成 `READY`，相当于走进候诊区。什么时候轮到它，仍由 `pick_next()` 决定。
 
+> **AI提问点：**“关于这个‘闹钟’本身的硬件原理：`starter/timer.c` 里 `timer_load()` 是直接往 `CLINT_MTIMECMP(id)` 和 `CLINT_MTIME` 这些地址读写数，这属于内存映射 IO（MMIO）方式，它为什么完全不经过 PLIC 中断控制器？而 `starter/plic.c` 里串口中断却要走 PLIC 的 priority、threshold、`claim`、`complete` 一整套流程？CLINT 和 PLIC 分工是什么，`platform.h` 里它们的地址 `0x02000000`、`0x0C000000` 是怎么来的？另外 `timer_load` 在 32 位机器上用 `*(uint64_t*)` 一次写一个 64 位数，`objdump` 出来实际会发生什么？`timer_init` 注释说复位后 `mtimecmp` 不会被清零所以要手动初始化，这是什么意思？为什么每次 `timer_handler` 里都要重新调一次 `timer_load(TIMER_INTERVAL)`？”
+
 <details>
 <summary>提示：判断条件</summary>
 
@@ -641,6 +684,8 @@ print/x tasks[0].ctx.sp
 > **怎样退出？** 在 `(gdb)` 后先输入 `kill`，再输入 `y`，最后输入 `quit`。
 >
 > 不要直接 `quit`：那样只关掉了 GDB，QEMU 还会留在后台，不停地打印。
+
+> **AI提问点：**“关于 GDB 调试本身的原理：`common.mk` 里 `make debug` 给 QEMU 加了 `-s -S` 两个参数，分别是什么意思？GDB 的 `target remote :1234` 是怎么连上 QEMU 的，为什么能在没有操作系统的裸机内核里断住用户态死循环？除了 `break`、`continue`、`print`，怎么在 GDB 里查看当前的 `mepc`、`mcause`、`mstatus` 这些 CSR（比如 `p $mepc` 或 `info registers`）、看调用栈回溯（`bt`）、查看某条汇编或 C 代码（`disassemble`、`list`）？`Makefile` 里 `make code` 用到的 `objdump -S` 又是怎么把 C 代码和汇编混在一起显示的？为什么 `make debug` 退出时必须先 `kill` 再 `quit`，直接 `quit` 会让 QEMU 留在后台？”
 
 ### 完整测试
 
@@ -760,6 +805,8 @@ panic: OOPS! What can I do!
 
 `Code = 5` 表示读了不能读的地址，`panic` 是内核发现无法继续，主动停下。原因是唤醒时没有检查 `SLEEPING`，把空格子当成了任务，去读它不存在的名字。你看到的 `epc` 可能和这里不同。
 
+> **AI提问点：**“`trap.c` 里打印的 `Sync exceptions! Code = 5, epc = ...` 是怎么来的？`mcause` 低位的异常码 `5` 在 RISC-V 规范里叫什么名字、意思是‘访问了什么地址出了什么错’？RISC-V 还有哪些常见同步异常码（比如指令地址不对齐、非法指令、ecall 等对应的编号）？同步异常发生时 `mepc`（也就是打印出来的 `epc`）指向的是出错的那条指令本身还是它的下一条（和时钟中断发生时有什么区别）？如果下次我遇到别的 `epc` 或 panic，怎么在 GDB 里用 `info line *地址`、`list *地址`、`disassemble` 精确定位到是哪一行 C 代码、哪一条汇编出的错？为什么空指针 `NULL`（地址 0）在这里一解引用就会异常？”
+
 **改乱了，想重来**
 
 ```bash
@@ -829,7 +876,8 @@ git diff lab1-step2 lab1-step3 -- ../solution    # lab1_3
 | `timer.c` | 时钟中断，每 100 毫秒一次 | 要读 |
 | `user.c` | A、B、C 三个任务 | 要读 |
 | `trace.c` | 打印切换记录，`make run TRACE=n` 可以关闭 | 选读 |
-| `trap.c`、`entry.S` | 进入内核，保存和恢复寄存器 | 选读 |
-| 其他 | 启动、串口、中断控制器、内存分配，沿用 RVOS | 暂时不用 |
+| `trap.c`、`entry.S` | 进入内核，保存和恢复寄存器 | 选读；汇编细节可用 1.2 的 AI提问点 |
+| `start.S`、`os.ld`、`mem.S` | 启动汇编、链接脚本、段地址符号，沿用 RVOS | 不用改；可用 1.1、1.2 的 AI提问点问 AI |
+| `uart.c`、`plic.c`、`page.c` 等 | 串口、中断控制器、物理内存分配，沿用 RVOS | 暂时不用；CLINT 与 PLIC 问题见 1.5 的 AI提问点 |
 
 任务只计数、不打印，是因为打印到一半可能被时钟中断打断，和切换记录混在一起。
