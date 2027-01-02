@@ -26,12 +26,14 @@
 | `user.c` | 修改 | 换成新的演示任务 |
 | `Makefile` `common.mk` | 修改 | 加入测试、`TRACE`、`CASE` 选项 |
 | `trace.c` | 新增 | 切换记录 |
-| `test/run_tests.py` `README.md` | 新增 | 自动测试和指导书 |
+| `test/run_tests.py` `README.md` | 新增 | 自动测试和指导书，指导书中含“AI提问点” |
+| `CLAUDE.md` | 新增 | AI 答疑助教的规则和本实验的环境事实，只答疑、不评价 |
+| `.claude/settings.json` | 新增 | 限制 AI 助教修改 `sched.c`、读取 `solution/` 和丢弃学生的修改 |
 
 查看全部修改（第一个提交是原样复制）：
 
 ```bash
-git log --oneline base-rvos..lab1
+git log --oneline base-rvos..main
 ```
 
 ## 参考资料
