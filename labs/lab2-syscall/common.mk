@@ -6,17 +6,30 @@
 # CONFIG_SYSCALL 是 RVOS 原有的开关，在 start.S 中让任务运行在 U 态
 DEFS += -DCONFIG_SYSCALL
 
-# TRACE=n 关闭切换记录，此时 trace.c 完全不参与编译
+# TRACE=y   只输出系统调用记录（默认）
+# TRACE=all 再加上任务切换记录
+# TRACE=n   都不输出，此时 trace.c 完全不参与编译
 TRACE ?= y
 ifeq (${TRACE}, y)
-DEFS += -DCONFIG_TRACE
+DEFS += -DCONFIG_TRACE_SYSCALL
 SRCS_C += trace.c
+else ifeq (${TRACE}, all)
+DEFS += -DCONFIG_TRACE_SYSCALL -DCONFIG_TRACE_SWITCH
+SRCS_C += trace.c
+else ifneq (${TRACE}, n)
+$(error TRACE 只能是 y、all 或 n)
 endif
 
-# CASE 选择 user.c 中的任务组合：demo 或 idle
+# CASE 选择 user.c 中的任务组合：demo、badnum、steal 或 badptr
 CASE ?= demo
-ifeq (${CASE}, idle)
-DEFS += -DCASE_IDLE
+ifeq (${CASE}, badnum)
+DEFS += -DCASE_BADNUM
+else ifeq (${CASE}, steal)
+DEFS += -DCASE_STEAL
+else ifeq (${CASE}, badptr)
+DEFS += -DCASE_BADPTR
+else ifneq (${CASE}, demo)
+$(error CASE 只能是 demo、badnum、steal 或 badptr)
 endif
 
 CROSS_COMPILE = riscv64-unknown-elf-

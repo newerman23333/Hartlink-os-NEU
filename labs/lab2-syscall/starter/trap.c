@@ -47,8 +47,16 @@ reg_t trap_handler(reg_t epc, reg_t cause, struct context *cxt)
 		}
 	} else {
 		/* Synchronous trap - exception */
-		printf("Sync exceptions! Code = %ld, epc = %p\n", cause_code, epc);
-		panic("OOPS! What can I do!");
+		switch (cause_code) {
+		case 8:
+			/* U 态执行了 ecall：处理完后回到它的下一条指令 */
+			do_syscall(cxt);
+			return_pc += 4;
+			break;
+		default:
+			printf("Sync exceptions! Code = %ld, epc = %p\n", cause_code, epc);
+			panic("OOPS! What can I do!");
+		}
 	}
 
 	return return_pc;

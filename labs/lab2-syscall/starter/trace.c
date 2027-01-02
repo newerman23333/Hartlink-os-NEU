@@ -1,10 +1,35 @@
 #include "os.h"
+#include "syscall.h"
 
 /*
- * 切换记录。只读取任务信息，不影响调度，用 make TRACE=n 可以整体去掉。
- * 括号里是任务此刻的真实状态，状态更新写错时可以直接从这里看出来。
+ * 运行记录。只读取信息，不影响内核的行为。
+ * 默认只有系统调用记录；TRACE=all 增加任务切换记录；TRACE=n 全部去掉。
  */
 
+#ifdef CONFIG_TRACE_SYSCALL
+/* 每次系统调用处理完后输出：谁、调用了什么、参数、返回值 */
+void trace_syscall(uint32_t num, reg_t arg0, reg_t arg1, int ret)
+{
+	printf("[syscall] %s: ", task_current()->name);
+	switch (num) {
+	case SYS_gethid:
+		printf("gethid(%p)", arg0);
+		break;
+	case SYS_getpid:
+		printf("getpid()");
+		break;
+	case SYS_write:
+		printf("write(%p, %d)", arg0, arg1);
+		break;
+	default:
+		printf("unknown %d", num);
+	}
+	printf(" = %d\n", ret);
+}
+#endif
+
+#ifdef CONFIG_TRACE_SWITCH
+/* 括号里是任务此刻的真实状态 */
 static const char *state_name(enum task_state state)
 {
 	switch (state) {
@@ -40,3 +65,4 @@ void trace_schedule(struct task *prev, struct task *next)
 		       next->name, state_name(next->state));
 	}
 }
+#endif

@@ -30,7 +30,8 @@ static void task_setup(struct task *t, const char *name, void (*entry)(void),
 		       uint8_t *stack)
 {
 	t->name = name;
-	t->ctx.sp = (reg_t)(stack + STACK_SIZE);
+	t->stack_top = (reg_t)(stack + STACK_SIZE);
+	t->ctx.sp = t->stack_top;
 	t->ctx.pc = (reg_t)entry;
 	t->state = READY;
 }
@@ -69,6 +70,23 @@ int task_create(const char *name, void (*entry)(void), uint32_t delay)
 		return t->pid;
 	}
 	return -1;
+}
+
+/* 正在运行的任务 */
+struct task *task_current(void)
+{
+	return current;
+}
+
+/* 按 pid 查找任务，没有时返回 NULL */
+struct task *task_by_pid(int pid)
+{
+	for (int i = 0; i < MAX_TASKS; i++) {
+		if (tasks[i].state != UNUSED && tasks[i].pid == pid) {
+			return &tasks[i];
+		}
+	}
+	return NULL;
 }
 
 /* 给正在运行的任务记一个 tick */

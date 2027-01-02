@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Lab 1 自动测试：编译内核，在 QEMU 中运行几秒，检查切换记录。
+"""Lab 2 自动测试：编译内核，在 QEMU 中运行几秒，检查任务的输出和系统调用记录。
 
 用法：run_tests.py <内核目录> [步骤号]
 """
@@ -11,37 +11,31 @@ RUN_SECONDS = 4
 QEMU = ["qemu-system-riscv32", "-nographic", "-smp", "1",
         "-machine", "virt", "-bios", "none", "-kernel"]
 
-RUN_LINE = re.compile(r"\[tick (\d+)\] start +(\w+)\((\S+)\)$")
-SWITCH_LINE = re.compile(r"\[tick (\d+)\] switch (\w+)\((\S+)\) -> (\w+)\((\S+)\)$")
-WAKE_LINE = re.compile(r"\[tick (\d+)\] wake +(\w+)\((\S+)\)$")
+CALL_LINE = re.compile(r"\[syscall\] (\w+): (gethid|getpid|write|unknown)(.*) = (-?\d+)$")
+RUN_LINE = re.compile(r"\[tick (\d+)\] (?:start +|switch .* -> )(\w+)\(\S+\)$")
+
+NOSYS, FAULT = -1, -2
 
 
 class Log:
-    """runs: (tick, 任务, 状态)；switches: (tick, 旧, 旧状态, 新, 新状态)"""
+    """lines: 完整的输出行；calls: (任务, 调用名, 参数, 返回值)；runs: {tick: 任务}"""
 
     def __init__(self, text):
         self.text = text
-        self.runs, self.switches, self.wakes = [], [], []
         # 最后一行可能只输出了一半，丢弃
-        for line in text.split("\n")[:-1]:
-            line = line.strip()
-            if m := RUN_LINE.match(line):
-                self.runs.append((int(m[1]), m[2], m[3]))
-            elif m := SWITCH_LINE.match(line):
-                self.switches.append((int(m[1]), m[2], m[3], m[4], m[5]))
-                self.runs.append((int(m[1]), m[4], m[5]))
-            elif m := WAKE_LINE.match(line):
-                self.wakes.append((int(m[1]), m[2], m[3]))
+        self.lines = [line.strip() for line in text.split("\n")[:-1]]
+        self.calls, self.runs = [], {}
+        for line in self.lines:
+            if m := CALL_LINE.match(line):
+                self.calls.append((m[1], m[2], m[3].strip(), int(m[4])))
+            elif m := RUN_LINE.match(line):
+                self.runs[int(m[1])] = m[2]
 
-    def names(self, first, last):
-        """每个 tick 运行的任务。没有切换记录的 tick 沿用上一个任务，到最后一次切换为止。"""
-        at = {t: n for t, n, _ in self.runs}
-        result, name = [], None
-        for tick in range(max(at, default=-1) + 1):
-            name = at.get(tick, name)
-            if first <= tick <= last:
-                result.append(name)
-        return result
+    def results(self, task, name):
+        return [ret for t, n, _, ret in self.calls if (t, n) == (task, name)]
+
+    def expect_line(self, line, reason):
+        check(line in self.lines, f"没有看到“{line}”：{reason}")
 
 
 def check(condition, message):
@@ -62,58 +56,82 @@ def boot(directory, case="demo", trace="y"):
     except subprocess.TimeoutExpired as e:
         out = e.stdout or b""
     text = out.decode(errors="replace")
-    check("Hello, RVOS!" in text, "内核没有启动：\n" + text)
-    check("panic" not in text, "内核 panic：\n" + text)
+    # 写错时内核可能输出大量内容，只显示最后一段
+    check("Hello, RVOS!" in text, "内核没有启动：\n" + text[-600:])
+    check("panic" not in text, f"内核 panic（CASE={case}）：\n" + text[-600:])
     return Log(text)
 
 
-def test_rotate(d):
-    names = boot(d).names(0, 9)
-    check(names == ["A", "B"] * 5, f"tick 0~9 应为 A、B 交替，到最后一次切换为止实际为 {names}")
-
-
-def test_states(d):
+def test_dispatch(d):
     log = boot(d)
-    check(any(n != "idle" for _, n, _ in log.runs), "没有任何任务运行过，请先完成第 1 步")
-    for tick, name, state in log.runs:
-        check(state == "RUNNING", f"tick {tick}：{name} 正在运行，状态却是 {state}")
-    for tick, name, state, _, _ in log.switches:
-        check(state == "READY", f"tick {tick}：{name} 已被换下，状态却是 {state}")
+    for task, pid in (("A", 1), ("B", 2)):
+        check(log.results(task, "getpid") == [pid],
+              f"{task} 调用 getpid() 应返回 {pid}，实际为 {log.results(task, 'getpid')}")
+        line = f"{task}: my pid is {pid}"
+        log.expect_line(line, "write() 没有输出，或者 getpid() 的返回值没有交给任务")
+        check(log.results(task, "write") == [len(line) + 1],
+              f"{task} 调用 write() 应返回输出的字节数 {len(line) + 1}，"
+              f"实际为 {log.results(task, 'write')}")
+    check(log.results("C", "gethid") == [0],
+          f"C 调用 gethid() 应返回 0，实际为 {log.results('C', 'gethid')}")
+    log.expect_line("C: I am on hart 0", "gethid() 没有写入正确的 hart 编号")
 
 
-def test_delayed(d):
-    log = boot(d)
-    check(log.wakes == [(10, "C", "READY")],
-          f"C 应在 tick 10 被唤醒一次且状态为 READY，实际唤醒记录为 {log.wakes}")
-    check("C" not in log.names(0, 9), "C 在到时之前就运行了")
-    names = log.names(10, 21)
-    check(len(names) == 12, f"tick 10~21 的记录不完整：{names}")
-    order = "".join(names)
-    check(order in "ABC" * 6, f"C 加入后应按 A、B、C 轮流运行，实际为 {names}")
+def test_bad_number(d):
+    log = boot(d, case="badnum")
+    log.expect_line("A: try some bad numbers", "请先完成第 1 步")
+    calls = [(args, ret) for t, n, args, ret in log.calls if (t, n) == ("A", "unknown")]
+    expected = [(str(num), NOSYS) for num in (99, -1, -2, 0, 4)]
+    check(calls == expected, f"错误编号的记录应为 {expected}，实际为 {calls}")
+    log.expect_line("A: I am still alive", "A 用错编号后应能继续运行")
+    log.expect_line("B: hello", "A 用错编号不应影响 B")
 
 
-def test_idle(d):
-    log = boot(d, case="idle")
-    wakes = [(5, "A", "READY"), (10, "B", "READY"), (15, "C", "READY")]
-    check(log.wakes == wakes, f"唤醒记录应为 {wakes}，实际为 {log.wakes}")
-    check(log.names(0, 4) == ["idle"] * 5,
-          f"tick 0~4 没有就绪任务，应运行 idle，实际为 {log.names(0, 4)}")
-    check(log.names(5, 9) == ["A"] * 5,
-          f"tick 5~9 只有 A 就绪，应一直运行 A，实际为 {log.names(5, 9)}")
-    check("idle" not in log.names(5, 10**9), "有就绪任务时不应运行 idle")
-    check(set(log.names(15, 24)) == {"A", "B", "C"}, "三个任务醒来后都应运行")
+def test_steal(d):
+    log = boot(d, case="steal")
+    log.expect_line("B: hello", "请先完成第 1 步")
+    check(log.results("A", "gethid") == [FAULT],
+          f"A 让内核改写 B 的登记表，应返回 {FAULT}，实际为 {log.results('A', 'gethid')}")
+    log.expect_line("A: done", "A 被拒绝后应能继续运行")
+    log.expect_line("B: I am still alive", "B 的状态被 A 改掉了")
+
+
+def test_bad_pointer(d):
+    log = boot(d, case="badptr")
+    log.expect_line("A: from rodata", "应允许输出只读数据区的字符串")
+    log.expect_line("A: from my stack", "应允许输出自己栈上的字符串")
+    hid = list(zip(["栈上的变量", "栈的最后 4 字节", "NULL", "只读数据", "全局变量", "B 的登记表",
+                    "B 的栈", "自己的 sp 以下", "一半超出栈顶"],
+                   [0, 0] + [FAULT] * 7))
+    buf = list(zip(["只读数据", "自己的栈", "长度为 0", "NULL", "全局变量", "B 的登记表",
+                    "一半超出栈顶", "长度太大", "地址加长度溢出", "最后的只读数据"],
+                   [15, 17, 0] + [FAULT] * 6 + [20]))
+    for name, expected in (("gethid", hid), ("write", buf)):
+        results = log.results("A", name)
+        for (what, want), got in zip(expected, results):
+            check(got == want, f"{name}()，指针为【{what}】：应返回 {want}，实际为 {got}")
+        check(len(results) == len(expected),
+              f"{name}() 应有 {len(expected)} 条记录，实际有 {len(results)} 条")
+
+
+def test_schedule(d):
+    log = boot(d, trace="all")
+    names = [log.runs.get(tick) for tick in range(10)]
+    check(names == ["A", "B"] * 5, f"tick 0~9 应为 A、B 交替，实际为 {names}")
 
 
 def test_trace_off(d):
-    check("[tick" not in boot(d, trace="n").text, "TRACE=n 时仍有切换记录")
+    text = boot(d, trace="n").text
+    check("[syscall]" not in text and "[tick" not in text, "TRACE=n 时仍有记录")
 
 
 TESTS = [
-    (1, "就绪任务轮流运行", test_rotate),
-    (2, "任务状态与实际一致", test_states),
-    (3, "延迟任务按时启动", test_delayed),
-    (3, "没有就绪任务时运行 idle", test_idle),
-    (0, "TRACE=n 可以关闭切换记录", test_trace_off),
+    (1, "系统调用返回正确结果", test_dispatch),
+    (2, "错误的编号被拒绝", test_bad_number),
+    (3, "不能借内核修改别的任务", test_steal),
+    (3, "各种错误的指针被拒绝", test_bad_pointer),
+    (0, "任务仍然轮流运行", test_schedule),
+    (0, "TRACE=n 可以关闭记录", test_trace_off),
 ]
 
 

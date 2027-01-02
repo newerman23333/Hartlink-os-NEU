@@ -62,7 +62,7 @@ struct context {
 };
 
 /*
- * 任务状态。Lab 1 的转换关系：
+ * 任务状态。转换关系：
  *
  *   创建 ---------> READY <--------> RUNNING
  *   延迟创建 -> SLEEPING -(到时)-> READY
@@ -77,18 +77,32 @@ struct task {
 	enum task_state state;
 	uint32_t wakeup_tick;	/* SLEEPING 时有效：到这个 tick 时唤醒 */
 	uint32_t run_ticks;	/* 累计运行的 tick 数，Lab 4 使用 */
+	reg_t stack_top;	/* 栈的最上端（不含），检查用户指针时使用 */
 };
 
 extern int  task_create(const char *name, void (*entry)(void), uint32_t delay);
 extern void schedule(void);
 extern void wake_sleepers(uint32_t now);
 extern void task_account(void);
+extern struct task *task_current(void);
+extern struct task *task_by_pid(int pid);
+
+/* system call */
+extern void do_syscall(struct context *ctx);
 
 /* timer */
 extern uint32_t timer_now(void);
 
-/* trace：用 make TRACE=n 关闭 */
-#ifdef CONFIG_TRACE
+/* 系统调用记录：默认打开，用 make TRACE=n 关闭 */
+#ifdef CONFIG_TRACE_SYSCALL
+extern void trace_syscall(uint32_t num, reg_t arg0, reg_t arg1, int ret);
+#else
+#define trace_syscall(num, arg0, arg1, ret) \
+	((void)(num), (void)(arg0), (void)(arg1), (void)(ret))
+#endif
+
+/* 任务切换记录：默认关闭，用 make TRACE=all 打开 */
+#ifdef CONFIG_TRACE_SWITCH
 extern void trace_create(struct task *t);
 extern void trace_wake(struct task *t);
 extern void trace_schedule(struct task *prev, struct task *next);
