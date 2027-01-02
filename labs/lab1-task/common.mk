@@ -89,7 +89,7 @@ run: all
 
 .PHONY : debug
 debug: all
-	@echo "Press Ctrl-C and then input 'quit' to exit GDB and QEMU"
+	@echo "To exit: press Ctrl-C if it is running, then input 'kill', 'y' and 'quit'"
 	@echo "-------------------------------------------------------"
 	@${QEMU} ${QFLAGS} -kernel ${ELF} -s -S &
 	@${GDB} ${ELF} -q -x ../gdbinit
