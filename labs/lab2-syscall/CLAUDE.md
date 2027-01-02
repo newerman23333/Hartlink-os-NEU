@@ -77,5 +77,5 @@
     退出码 **`124` 是 `timeout` 正常掐断，不是内核崩溃或测试失败**。提醒学生正常退出 QEMU 是在 QEMU 窗口按 `Ctrl-A` 松开后按 `X`（`Ctrl-C` 会被传给虚拟机）。
   - **GDB 必须用批处理模式**：加 `-batch -nx`，用 `-ex "..."` 传命令（例如 `-ex "target remote :12345"`、`-ex "b do_syscall if ctx->a7 == 1"`、`-ex "c"`、`-ex "p/x ctx->a0"`）。不要进入交互式 GDB（会永久卡住）。
     - GDB 可直接读 CSR，如 `p $mepc`、`p $mcause`、`p $mstatus`；用 `ptype /o struct task` 可看每个字段的字节偏移；用 `info line *<地址>` 可把 `mepc` 地址对应到 C 源码行。
-    - 若自行在后台启动带 `-S -gdb tcp::端口` 的 QEMU，用完后务必杀掉该 QEMU 进程，避免占用端口（特别是学生手动调试常用的默认端口 `1234`）。可用 `timeout` 给后台 QEMU 兜底。
-  - 自动测试可跑 `make -C starter test` 或 `make -C starter test STEP=1`（完整测试约 25 秒）。查看反汇编可用 `make -C starter code` 或直接 `riscv64-unknown-elf-objdump -S <os.elf路径>`，查符号地址可用 `riscv64-unknown-elf-nm -n <os.elf路径>`。
+    - **端口有两个，不要混用**：学生运行 `make debug` 时，QEMU 固定用 `1234`（`-s` 就是 `-gdb tcp::1234`，`gdbinit` 会自动连接）。你自己在后台启动 QEMU 时改用 `12345`（`timeout 30 qemu-system-riscv32 ... -S -gdb tcp::12345`），上面的示例就是这种情况，这样不会占住学生的端口。给学生写调试命令时，用 `make debug` 或 `1234`。用完后务必结束自己启动的 QEMU。
+  - 自动测试可跑 `make -C starter test` 或 `make -C starter test STEP=1`（全部通过时不到 10 秒，有失败时可能二十多秒）。查看反汇编可用 `make -C starter code` 或直接 `riscv64-unknown-elf-objdump -S <os.elf路径>`，查符号地址可用 `riscv64-unknown-elf-nm -n <os.elf路径>`。

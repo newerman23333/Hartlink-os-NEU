@@ -335,7 +335,20 @@ $1 = {0x0, 0x800039f0 <sys_gethid>, 0x80003a58 <sys_getpid>, 0x80003a8c <sys_wri
 
 #### 再查表（TODO 1b）
 
-牌子挂好了，还得有人去看。在 `do_syscall()` 中，把 `ctx->a0 = ERR_NOSYS;`（`TODO 1b` 下面那一行）换成你的代码，做三件事：
+牌子挂好了，还得有人去看。看 `do_syscall()`：
+
+```c
+if (!syscall_exists(num)) {
+	ctx->a0 = ERR_NOSYS;        // 这一行不要动
+} else {
+	/* TODO 1b：查函数表，调用处理函数，把返回值写回 ctx->a0 */
+	ctx->a0 = ERR_NOSYS;        // 替换这一行
+}
+```
+
+这里有两行一模一样的代码。**只替换 `else` 分支里、`TODO 1b` 下面的那一行**；`if` 分支里的那一行是给错误编号的回答，下一步会用到。
+
+你的代码要做三件事：
 
 1. 用编号 `num` 从表中取出处理函数。
 2. 调用它，把 `ctx` 交给它。
@@ -800,7 +813,7 @@ print tasks[1].state
 
 ### 完整测试
 
-大约需要 25 秒：
+通过时不到 10 秒；如果有没通过的项目，可能要等二十多秒：
 
 ```bash
 make test
@@ -906,7 +919,7 @@ Sync exceptions! Code = 2, epc = 0x7379735a
 
 **所有调用都返回 -1**
 
-`TODO 1b` 还没写；或者原来的 `ctx->a0 = ERR_NOSYS;` 没有删掉，留在了你的代码后面，又把结果盖住了。
+`TODO 1b` 还没写；或者 `else` 分支里原来的 `ctx->a0 = ERR_NOSYS;` 没有删掉，留在了你的代码后面，又把结果盖住了。
 
 **`Code = 1, epc = 0x00000000`，然后 `panic`**
 
@@ -939,7 +952,7 @@ Sync exceptions! Code = 7, epc = 0x80003a88
 
 **屏幕上突然全是乱码**
 
-`in_range()` 放过了一个巨大的长度，内核正在把整段内存往外倒。用 `Ctrl-A`、`X` 退出，再检查：是不是用了 `addr + len`，或者漏掉了 `addr <= end`，又或者根本没有检查 `len`。
+`in_range()` 放过了一个巨大的长度，内核正在把整段内存往外倒。用 `Ctrl-A`、`X` 退出，再检查：是不是用了 `addr + len`，或者漏掉了 `addr <= end`，又或者根本没有检查 `len`。运行 `make test` 遇到这种情况会自动停下，提示“输出超过 64 KB”。
 
 如果退不出来，另开一个终端执行：
 
