@@ -12,8 +12,7 @@ extern ptr_t RODATA_END;
  */
 static int in_range(reg_t addr, uint32_t len, reg_t start, reg_t end)
 {
-	/* TODO 3a：检查范围。完成之前一律放行 */
-	return 1;
+	return addr >= start && addr <= end && len <= end - addr;
 }
 
 /*
@@ -31,8 +30,9 @@ static int user_can_read(reg_t addr, uint32_t len)
 /* 内核能否替当前任务【写】这段内存：只有它自己的栈 */
 static int user_can_write(reg_t addr, uint32_t len)
 {
-	/* TODO 3b：检查能否写入。完成之前一律放行 */
-	return 1;
+	struct task *t = task_current();
+
+	return in_range(addr, len, t->ctx.sp, t->stack_top);
 }
 
 /*
